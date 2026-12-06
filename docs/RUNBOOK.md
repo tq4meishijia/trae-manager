@@ -1,7 +1,7 @@
 # RUNBOOK — 运行手册
 
-> 最后更新：2026-12-06T14:25:00+08:00
-> 对应提交：e617be2a8517c2336824c8396171d111325e1475（M1 引擎骨架）
+> 最后更新：2026-12-06T14:50:00+08:00
+> 对应提交：e69ec05261ac5e30afab40bd7d9c782efc86e4a2（交互式登录）
 > **注意**：当前为骨架阶段，第 3–6 节尚无命令可执行（标注【待 M1】）。
 
 ## 1. 环境要求
@@ -58,6 +58,51 @@ npm start
 
 自检：`Invoke-RestMethod http://127.0.0.1:8788/healthz` → `{ok:true}`；`/internal/status` 需 `Authorization: Bearer <token>`。
 
+### 3.1 本地实例（2026-12-06 已拉起）
+
+当前实例：`http://127.0.0.1:8788`，数据目录为仓库内 `data/`（已被 `.gitignore` 排除），日志 `data/engine.out.log` / `data/engine.err.log`，PID 记录在 `data/engine.pid`。
+
+| 项 | 位置 / 值 |
+|---|---|
+| 引擎 token（调用 `/internal/*`） | `data/engine.token`（40 位 hex，仅本机使用，勿入库） |
+| 主密钥（32 字节 base64） | `data/cred.key`（丢失则既有凭据不可解，禁止重新生成） |
+| 账号凭据密文 | `data/creds/<accountId>.json` |
+| 登录页 | `http://127.0.0.1:8788/login`（仅回环；`TRAE_DEV_LOGIN=0` 可关闭） |
+
+启动 / 停止：
+
+```powershell
+$root = "C:\Users\Administrator\Desktop\myshit\Trae-manager"
+$data = Join-Path $root "data"
+$env:TRAE_ENGINE_TOKEN = (Get-Content (Join-Path $data "engine.token") -Raw).Trim()
+$env:TRAE_CRED_KEY_FILE = Join-Path $data "cred.key"
+$env:TRAE_DATA_DIR = $data
+$env:TRAE_ENGINE_PORT = "8788"
+cd (Join-Path $root "engine"); npm start
+
+# 停止当前实例
+Stop-Process -Id (Get-Content (Join-Path $data "engine.pid") -Raw).Trim()
+```
+
+### 3.2 交互式登录（T-006 / D-009）
+
+1. 浏览器打开 `http://127.0.0.1:8788/login`，选择站点（Trae CN / Trae Global），需要时勾选"企业席位"。
+2. 点击「开始登录」：引擎生成授权 URL 并打开新窗口；授权回调由引擎进程内的临时 HTTP 服务接收（`127.0.0.1:<随机端口>/authorize`）。
+3. 浏览器完成授权后，页面每 2 s 轮询，最长 10 min；成功后账号加密写入 `data/creds/` 并出现在"已纳管账号"。
+4. 终态（成功/失败/超时）保留 15 min；超时后重新发起即可。
+
+API 形态（与开发页同一契约）：
+
+```powershell
+$tok = (Get-Content "$data\engine.token" -Raw).Trim()
+Invoke-RestMethod http://127.0.0.1:8788/internal/login/start -Method Post `
+  -Headers @{ Authorization = "Bearer $tok" } -ContentType "application/json" `
+  -Body '{"realm":"trae-cn","enterprise":false}'
+Invoke-RestMethod http://127.0.0.1:8788/internal/login/<sid> -Headers @{ Authorization = "Bearer $tok" }
+```
+
+**注意**：登录页只监听本机、不校验引擎 token（M1 临时入口）；不要把 8788 端口暴露到非回环地址（`TRAE_ALLOW_REMOTE=1` 仅限显式授权场景）。
+
 主密钥丢失时**禁止**重新生成（会让既有账号凭据全部不可解，B14）；先找备份，再考虑重新登录全部账号。
 
 环境变量全表见 `Trae-Manager-实现文档.md` §8.3 与 `engine/src/config.mjs`；默认端口 7864 / 8788。
@@ -79,7 +124,7 @@ npm run build --prefix web           # 静态导出到 web/out/
 
 ```powershell
 cd engine
-npm run test:unit                    # 引擎单测（node:test）；当前 43/43
+npm run test:unit                    # 引擎单测（node:test）；当前 56/56
 npm run test:protocol                # 协议回归（bun test）；当前 405/405，31 文件
 npm test                             # 两者串行
 ```
@@ -115,4 +160,6 @@ git reset --hard <last-good-sha>     # 仅限本地未推送时
 | 首次握手校验失败（`schemaVersion` 不匹配） | 面板与引擎版本不一致 | 升级到同一版本；B21 |
 | 启动即退出，提示主密钥缺失 | `TRAE_CRED_KEY` / `TRAE_CRED_KEY_FILE` 未配置 | 配置主密钥并备份；**禁止**静默重建（B14） |
 | 连续 401 | refresh 被其他进程消费 | 引擎单飞 + `SETTLE_MS` 重读存储（B8）；确认无第三个进程共用凭据 |
-</content>
+| `/login` 返回 403 `loopback_only` | 通过非回环地址访问开发登录页 | 改用 `http://127.0.0.1:8788/login`；开发页不对外提供服务 |
+| 登录一直 `pending` 到 `expired` | 浏览器未完成授权，或回调端口被防火墙拦截 | 重开授权链接；确认本机防火墙允许 node 监听回环随机端口 |
+| 登录 `failed` 且含"账号落盘失败" | 主密钥与既有 `data/creds/` 不匹配或磁盘不可写 | 核对 `TRAE_CRED_KEY` / `cred.key` 来源；修好密钥再重试，**不要**删 `creds/` |

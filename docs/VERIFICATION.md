@@ -1,7 +1,7 @@
 # VERIFICATION — 验证记录
 
-> 最后更新：2026-12-06T14:25:00+08:00
-> 对应提交：e617be2a8517c2336824c8396171d111325e1475（M1 引擎骨架）
+> 最后更新：2026-12-06T14:50:00+08:00
+> 对应提交：e69ec05261ac5e30afab40bd7d9c782efc86e4a2（交互式登录）
 > 约定：只记录**实际执行**过的命令；未执行写「未执行」并注明风险。
 
 | 时间（+08:00） | 验证项 | 命令 / 操作 | 预期 | 实际 | 结论 | 环境 |
@@ -25,13 +25,18 @@
 | 2026-12-06T14:17 | 引擎冒烟：启动 + 鉴权 | `node src/main.mjs`（端口 18788）→ `GET /healthz`、`GET /internal/status`（带/不带 Bearer） | healthz 200；status 200 且形状正确；无凭据 401 | `healthz=True`；`status realm=trae-cn accounts=0 version=0.1.0 firstTokenP95Ms=null`；`unauth=401` | 通过 | Windows 本机 |
 | 2026-12-06T14:18 | 启动失败路径（B14） | 缺 `TRAE_CRED_KEY` / token 过短时 `node src/main.mjs` | 明确报错，退出码 2，不静默启动 | `配置错误：未配置主密钥（来源：TRAE_CRED_KEY）（字段：TRAE_CRED_KEY）`→ exit 2；`配置错误：TRAE_ENGINE_TOKEN 至少 8 个字符`→ exit 2 | 通过 | Windows 本机 |
 | 2026-12-06T14:19 | vendor 正文与上游 git blob 比对 | `git show HEAD:packages/trae/index.mjs` 等 4 文件 → 与本仓库提交后 blob 去头逐字节比较 | 4 文件正文一致 | `index/fake/nonet/loopback` 均 `match=True`（头部字节 543/543/543/185） | 通过 | Windows 本机 |
+| 2026-12-06T14:40 | 登录单测（会话/TTL/落盘） | `cd engine; node --test "test/login.test.mjs"` | 8/8 通过，且进程自然退出 | `tests 8 / pass 8 / fail 0`，141 ms；修复了计时器 `unref` 导致的 4 个 `cancelledByParent` | 通过 | Windows 本机 |
+| 2026-12-06T14:41 | 登录 HTTP 用例 | `node --test "test/login-http.test.mjs"` | 6/6 通过；`engine.stop()` 正常返回 | 6/6；发现并修复 `stop()` 对注入的假 login 调用 `close()` 抛 TypeError 导致测试挂起（改为 `close?.()`） | 通过 | Windows 本机 |
+| 2026-12-06T14:44 | 引擎全量测试 | `cd engine; npm test` | 单测 56/56 + 协议 405/405 | `tests 56 / pass 56 / fail 0 / cancelled 0`；`405 pass / 0 fail / 2792 expect() calls / 31 files / 9.28 s` | 通过 | Windows 本机 |
+| 2026-12-06T14:43 | 本地实例启动（8788） | `Start-Process node src/main.mjs`（`data/` 为新数据目录，`TRAE_ENGINE_PORT=8788`） | 进程存活；healthz 200；status/accounts 带 Bearer 可读；登录页 200 | `pid=1988 alive=True`；`healthz={"ok":true}`；`status realm=trae-cn accounts=0 version=0.1.0`；`accounts={"accounts":[]}`；`/login` 200 且含「开始登录」；无 Bearer `/internal/*` 401 | 通过 | Windows 本机 |
+| 2026-12-06T14:43 | 真实协议生成授权 URL（未完成授权） | `POST http://127.0.0.1:8788/login/start`，body `{"realm":"trae-cn","enterprise":false}` | 返回 sid、`trae.cn/authorization?...` URL、`auth_callback_url=http://127.0.0.1:<port>/authorize`；状态 `pending` | `sid=ls_ac71e460e0564490883febbd`；URL 含 `client_id=ono9krqynydwx5` 与本地回调端口 `50072`；`expiresAt` 为发起后 10 min；`GET /login/<sid>` → `pending` | 通过（URL/回调链路） | Windows 本机 |
+| 2026-12-06T14:45 | 登录计时器竞态修正 | 在 `finish()` 接受结果时立即清超时计时器，再落盘 | 落盘耗时不会把已完成授权改写成 `expired` | 单测 56/56 复跑通过 | 通过 | Windows 本机 |
 
 ## 未执行项与风险
 
 | 项 | 原因 | 风险 |
 |---|---|---|
-| 真实账号协议冒烟（T-002） | 需负责人提供本人授权账号（BLK-02） | 中：上游自述该协议"未在真实账号运行过"，可能存在已失效分支 |
+| 真实账号协议冒烟（T-002） | 需负责人在本地 `/login` 完成一次真实授权（BLK-02） | 中：上游自述该协议"未在真实账号运行过"，可能存在已失效分支；登录成功后的落盘与入池只能在真实授权后验证 |
 | 控制面 / 前端任何构建与测试 | 尚未实现（M3 起） | 无（未开始） |
 | 网关 `/v1` 与流式中止 | 依赖 T-007 接线与 T-008（未实现） | 中：首字延迟与中止释放尚未实测 |
 | 签名提交（GPG） | 本机未安装 GPG，仓库级 `commit.gpgsign=false` | 低：提交未签名；安装 GPG 后可按 T-018 恢复 |
-</content>

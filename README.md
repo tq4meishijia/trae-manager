@@ -63,4 +63,3 @@ npm start            # 需 TRAE_ENGINE_TOKEN / TRAE_CRED_KEY（见 engine/README
 开发约定见 [`AGENTS.md`](AGENTS.md) 与 [`GLOBAL-DEVELOPMENT-DISCIPLINE.md`](GLOBAL-DEVELOPMENT-DISCIPLINE.md)；提交信息格式 `<scope>: <summary>`，scope ∈ `engine|server|web|deploy|docs`。
 
 协议层为 vendor 只读区（`engine/src/protocol/`），升级流程见 [`docs/upstream-sync.md`](docs/upstream-sync.md)；任何新增逻辑放 `pool/`、`credentials/`、`http/`。
-</content>

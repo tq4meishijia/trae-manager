@@ -34,4 +34,3 @@
 | `docs/VERIFICATION.md` | 验证项、命令、预期、实际、结论 | 每次验证后 |
 | `docs/TASKS.md` | 任务、验收标准、阻塞原因 | 每次操作后 |
 | `docs/handoff/` | 操作交接日志与快照 | 每次操作 |
-</content>

@@ -112,4 +112,3 @@ P1 门槛：用量与官方一致（credits 完全一致，金额误差 ≤ 1%�
 | `docs/VERIFICATION.md` | 验证记录 |
 | `docs/TASKS.md` | 任务与验收标准 |
 | `docs/handoff/` | 操作交接日志 |
-</content>
