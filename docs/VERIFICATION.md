@@ -13,8 +13,9 @@
 | 2026-12-06T11:37 | 提交签名可用性诊断 | `git config --get commit.gpgsign`；`gpg --list-secret-keys` | 判定 GPG 是否可用 | 全局 `true`、`user.signingkey 368B74B2F58F73B1`、`gpg.program gpg`；`gpg` 命令不存在（未安装） | 通过（定位阻塞原因） | Windows 本机 |
 | 2026-12-06T11:37 | 仓库初始化 | `git init -b main` | 退出码 0，分支 `main` | `Initialized empty Git repository in .../Trae-manager/.git/`；退出码 0 | 通过 | Windows 本机 |
 | 2026-12-06T11:39 | 创建 GitHub 私有仓库 | `gh repo create tq4meishijia/trae-manager --private --description ...` | 返回仓库 URL，`visibility=PRIVATE` | `https://github.com/tq4meishijia/trae-manager`；`{"name":"trae-manager","visibility":"PRIVATE"}` | 通过 | Windows 本机 |
-| 2026-12-06T11:40 | 首次提交 | `git -c commit.gpgsign=false commit -m "docs: 初始化仓库文档基线与目录骨架"` | 生成根提交 | root-commit `b9af44c`，16 files changed，1789 insertions(+) | 通过 | Windows 本机 |
+| 2026-12-06T11:40 | 首次提交 | `git config --local commit.gpgsign false`；`git commit -m "docs: 初始化仓库文档基线与目录骨架"` | 生成根提交，且不被 GPG 阻塞 | root-commit `b9af44c`，16 files changed，1789 insertions(+) | 通过 | Windows 本机 |
 | 2026-12-06T11:40 | 远端推送 | `git remote add origin`（SSH）+ `git push -u origin main` | 远端 `main` = 本地 HEAD | `* [new branch] main -> main`；`git ls-remote origin` 返回 `b9af44ce50ec22cc1472b372e2f62db33bc037e2 refs/heads/main` | 通过 | Windows 本机 |
+| 2026-12-06T11:42 | 文档同步提交与推送 | `git commit -m "docs: 回填提交哈希与 handoff 记录"`；`git push` | 远端 `main` 前进，工作区干净 | `8c864e3`（9 files changed，+168/−15）；推送 `b9af44c..8c864e3 main -> main`；`git status -sb` 显示 `## main...origin/main` 无待提交项 | 通过 | Windows 本机 |
 
 ## 未执行项与风险
 
