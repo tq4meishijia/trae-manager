@@ -1,7 +1,7 @@
 # VERIFICATION — 验证记录
 
-> 最后更新：2026-12-06T14:50:00+08:00
-> 对应提交：e69ec05261ac5e30afab40bd7d9c782efc86e4a2（交互式登录）
+> 最后更新：2026-12-06T15:00:00+08:00
+> 对应提交：5ba4547ba0a1fdb356ee1fd59808c89fee93d989（模型/用量接线）
 > 约定：只记录**实际执行**过的命令；未执行写「未执行」并注明风险。
 
 | 时间（+08:00） | 验证项 | 命令 / 操作 | 预期 | 实际 | 结论 | 环境 |
@@ -31,12 +31,20 @@
 | 2026-12-06T14:43 | 本地实例启动（8788） | `Start-Process node src/main.mjs`（`data/` 为新数据目录，`TRAE_ENGINE_PORT=8788`） | 进程存活；healthz 200；status/accounts 带 Bearer 可读；登录页 200 | `pid=1988 alive=True`；`healthz={"ok":true}`；`status realm=trae-cn accounts=0 version=0.1.0`；`accounts={"accounts":[]}`；`/login` 200 且含「开始登录」；无 Bearer `/internal/*` 401 | 通过 | Windows 本机 |
 | 2026-12-06T14:43 | 真实协议生成授权 URL（未完成授权） | `POST http://127.0.0.1:8788/login/start`，body `{"realm":"trae-cn","enterprise":false}` | 返回 sid、`trae.cn/authorization?...` URL、`auth_callback_url=http://127.0.0.1:<port>/authorize`；状态 `pending` | `sid=ls_ac71e460e0564490883febbd`；URL 含 `client_id=ono9krqynydwx5` 与本地回调端口 `50072`；`expiresAt` 为发起后 10 min；`GET /login/<sid>` → `pending` | 通过（URL/回调链路） | Windows 本机 |
 | 2026-12-06T14:45 | 登录计时器竞态修正 | 在 `finish()` 接受结果时立即清超时计时器，再落盘 | 落盘耗时不会把已完成授权改写成 `expired` | 单测 56/56 复跑通过 | 通过 | Windows 本机 |
+| 2026-12-06T14:49 | **真实账号交互式登录（T-002 第 1 步）** | 浏览器打开 `/login`，选 Trae CN，完成授权；`GET /internal/accounts` | 账号入池且凭据加密落盘，页面显示账号 | `acc_3678285702365226`（uid `3678285702365226`，trae-cn，active，expires 1797749341414）；`data/creds/acc_3678285702365226.json` 2,871 B；日志 `账号已保存` + `登录成功` | 通过 | Windows 本机 |
+| 2026-12-06T14:51 | 凭据类型缺陷与迁移 | 读库发现 `auth.type="success"`；改为 `oauth` 后重新加密保存（原文件备份 `data/backups/acc_3678285702365226.json.bak`） | 协议层 `fromAuth` 可识别；端点不再 `bad_auth` | 迁移前 `type=success`；迁移后 `type=oauth`；`hasAccess/hasRefresh/hasDeviceKey=true` | 通过（缺陷已修，D-010） | Windows 本机 |
+| 2026-12-06T14:52 | **模型清单（T-002 第 2 步）** | `GET /internal/models`（Bearer） | 返回池级并集，账号模型数同步 | `data.count=88`，`accounts=[{id:acc_3678285702365226,count:88}]`；首 `Doubao-Seed-2.1-Turbo`，末 `qwen-3.6-plus` | 通过 | Windows 本机 |
+| 2026-12-06T14:53 | **用量读取（T-002 第 4 步）** | `GET /internal/accounts/acc_3678285702365226/usage` | 返回 credits 窗口；视图同步 plan/credits | `plan=Credits`，`limit=2100`，`amount=40.23`，`unit=credits`，`resetsAt=2026-12-31T15:59:59Z`；账号视图 `credits.limit=2100`、`models=88` | 通过 | Windows 本机 |
+| 2026-12-06T14:54 | **含工具调用对话·流式（T-002 第 3 步）** | 协议 `hooks.auth.loader` 发起 `/v1/chat/completions`，`stream=true`，一个 `get_weather` 工具 | 200 `text/event-stream`，分片含 `tool_calls` | `STATUS 200 text/event-stream`；`LEN=6313`；`HAS_TOOL_CALLS=true` | 通过 | Windows 本机 |
+| 2026-12-06T14:54 | **含工具调用对话·非流式（T-002 第 3 步）** | 同上，`stream=false` | `finish_reason=tool_calls`，参数为合法 JSON，usage 有计数 | `FINISH=tool_calls`；`tool_calls=[{id:call_ebdtup…, type:function, function:{name:get_weather, arguments:{"city":"北京"}}}]`；`usage={prompt_tokens:389, completion_tokens:61, total_tokens:450, credit:0.0428}` | 通过 | Windows 本机 |
+| 2026-12-06T14:55 | 引擎全量单测（新增 upstream/端点用例后） | `cd engine; node --test "test/*.test.mjs"` | 0 fail | `tests 61 / pass 61 / fail 0 / cancelled 0` | 通过 | Windows 本机 |
 
 ## 未执行项与风险
 
 | 项 | 原因 | 风险 |
 |---|---|---|
-| 真实账号协议冒烟（T-002） | 需负责人在本地 `/login` 完成一次真实授权（BLK-02） | 中：上游自述该协议"未在真实账号运行过"，可能存在已失效分支；登录成功后的落盘与入池只能在真实授权后验证 |
+| 网关 `/v1` 与流式中止 | 尚未实现（T-008） | 中：官方 SDK 直连、`stream=false` 聚合、客户端断开释放均未经过引擎验证；协议层分片已验证 |
+| Global / 企业用量与签到 | 当前只有 CN 个人账号（BLK-02 已解除但无其他账号） | 中：美元/席位池/9095/9074 分支未在真实账号上跑过 |
 | 控制面 / 前端任何构建与测试 | 尚未实现（M3 起） | 无（未开始） |
 | 网关 `/v1` 与流式中止 | 依赖 T-007 接线与 T-008（未实现） | 中：首字延迟与中止释放尚未实测 |
 | 签名提交（GPG） | 本机未安装 GPG，仓库级 `commit.gpgsign=false` | 低：提交未签名；安装 GPG 后可按 T-018 恢复 |

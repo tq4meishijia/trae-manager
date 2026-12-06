@@ -119,6 +119,19 @@
 - **影响**：新增 `/internal/login/start`、`/internal/login/{sid}`（Bearer）与开发页 `/login*`（仅回环、不校验引擎 token、`TRAE_DEV_LOGIN=0` 可关）；M3 控制面接管后开发页退役。
 - **复审条件**：引擎改为多副本部署（会话需外置存储），或面板需要跨设备接管登录（sid 需改为短时一次性票据）。
 
+## D-010｜授权结果落盘前归一为 `type:"oauth"`
+
+- **日期**：2026-12-06T14:52+08:00
+- **背景**：真实账号首次登录后凭据落盘成功，但协议层 `fromAuth` 要求 `auth.type === "oauth"`，而 `browserSignIn` 返回的是 `{...toAuth, type:"success"}`。结果：账号能入池、能在页面显示，但所有协议调用都会判为"未登录"（`bad_auth`）。
+- **候选方案**：
+  - A. 在 `LoginManager.finish()` 落盘前把 `type` 归一为 `oauth`（**采纳**）；
+  - B. 修改 vendored `protocol/index.mjs` 的返回类型（破坏与上游逐字一致）；
+  - C. 让 `fromAuth` 同时接受 `success`（同样要改 vendor，且掩盖真实语义）。
+- **结论**：A。协议层的 `success` 是给浏览器回调看的终态标记，凭据层需要的是 `oauth` 类型；两者在引擎边界转换，vendor 保持原样。
+- **理由**：零改动上游，diff 可持续；转换点唯一（落盘前），不会出现库里存在两种类型；单测已断言 `pool.add` 收到的 `auth.type === "oauth"`。
+- **影响**：已存在的错误记录用一次性迁移脚本归一（迁移前备份到 `data/backups/`）；之后重启实例生效。旧记录若未迁移，会在协议端点返回 `bad_auth`，而不是静默失败。
+- **复审条件**：上游改变 `toAuth` 的类型语义，或引擎开始保存非 OAuth 凭据（如 API Key）。
+
 ## 待决（尚未形成决策）
 
 | 编号 | 事项 | 建议 | 见 |

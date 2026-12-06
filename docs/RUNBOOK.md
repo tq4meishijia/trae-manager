@@ -1,7 +1,7 @@
 # RUNBOOK — 运行手册
 
-> 最后更新：2026-12-06T14:50:00+08:00
-> 对应提交：e69ec05261ac5e30afab40bd7d9c782efc86e4a2（交互式登录）
+> 最后更新：2026-12-06T15:00:00+08:00
+> 对应提交：5ba4547ba0a1fdb356ee1fd59808c89fee93d989（模型/用量接线）
 > **注意**：当前为骨架阶段，第 3–6 节尚无命令可执行（标注【待 M1】）。
 
 ## 1. 环境要求
@@ -103,6 +103,23 @@ Invoke-RestMethod http://127.0.0.1:8788/internal/login/<sid> -Headers @{ Authori
 
 **注意**：登录页只监听本机、不校验引擎 token（M1 临时入口）；不要把 8788 端口暴露到非回环地址（`TRAE_ALLOW_REMOTE=1` 仅限显式授权场景）。
 
+### 3.3 账号数据与用量（内部 API）
+
+```powershell
+$tok = (Get-Content "C:\Users\Administrator\Desktop\myshit\Trae-manager\data\engine.token" -Raw).Trim()
+$h = @{ Authorization = "Bearer $tok" }
+
+Invoke-RestMethod http://127.0.0.1:8788/internal/accounts -Headers $h                 # 账号视图（plan/credits/models）
+Invoke-RestMethod http://127.0.0.1:8788/internal/models -Headers $h                   # 池级模型并集（真实账号 88 个）
+Invoke-RestMethod http://127.0.0.1:8788/internal/accounts/<id>/models -Headers $h     # 单账号模型清单
+Invoke-RestMethod http://127.0.0.1:8788/internal/accounts/<id>/usage -Headers $h      # 用量（CN credits）
+Invoke-RestMethod http://127.0.0.1:8788/internal/accounts/<id>/checkin -Method Post -Headers $h  # 每日签到
+```
+
+语义：`usage` 返回协议层的展示对象（`plan/windows/signIn`），失败返回 502 且账号视图保留上一次已知值（不写 0）；`models` 失败时逐账号记录错误，全部失败才 502。
+
+**凭据类型**：落盘记录必须是 `auth.type="oauth"`（D-010）。若端点报 `bad_auth` 或"账号凭据不是可用的 oauth 记录"，说明库里是旧格式：按 D-010 迁移或重新登录；不要直接改密文文件。
+
 主密钥丢失时**禁止**重新生成（会让既有账号凭据全部不可解，B14）；先找备份，再考虑重新登录全部账号。
 
 环境变量全表见 `Trae-Manager-实现文档.md` §8.3 与 `engine/src/config.mjs`；默认端口 7864 / 8788。
@@ -124,7 +141,7 @@ npm run build --prefix web           # 静态导出到 web/out/
 
 ```powershell
 cd engine
-npm run test:unit                    # 引擎单测（node:test）；当前 56/56
+npm run test:unit                    # 引擎单测（node:test）；当前 61/61
 npm run test:protocol                # 协议回归（bun test）；当前 405/405，31 文件
 npm test                             # 两者串行
 ```
@@ -163,3 +180,5 @@ git reset --hard <last-good-sha>     # 仅限本地未推送时
 | `/login` 返回 403 `loopback_only` | 通过非回环地址访问开发登录页 | 改用 `http://127.0.0.1:8788/login`；开发页不对外提供服务 |
 | 登录一直 `pending` 到 `expired` | 浏览器未完成授权，或回调端口被防火墙拦截 | 重开授权链接；确认本机防火墙允许 node 监听回环随机端口 |
 | 登录 `failed` 且含"账号落盘失败" | 主密钥与既有 `data/creds/` 不匹配或磁盘不可写 | 核对 `TRAE_CRED_KEY` / `cred.key` 来源；修好密钥再重试，**不要**删 `creds/` |
+| `/internal/models` 全部账号 502 | 网络不可达、登录失效或模型清单接口变更 | 看 `data/engine.err.log`；先 `GET /internal/accounts/<id>` 确认 `status`；必要时重新登录 |
+| `bad_auth` / "账号凭据不是可用的 oauth 记录" | 旧版登录把 `type:"success"` 落盘（D-010） | 迁移为 `oauth` 或重新登录；改前先备份 `data/creds/` |
