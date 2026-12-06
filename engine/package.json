@@ -1,0 +1,20 @@
+{
+  "name": "trae-manager-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Trae Manager 数据面引擎：账号池 + OpenAI 兼容网关（Node 20+，ESM）",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "npm run test:unit && npm run test:protocol",
+    "test:unit": "node --test \"test/*.test.mjs\"",
+    "test:protocol": "bun test src/protocol",
+    "check": "node --check src/main.mjs && node --check src/config.mjs"
+  },
+  "devDependencies": {
+    "bun": "^1.4.5"
+  }
+}
