@@ -13,9 +13,10 @@ import { HttpError, openAIErrorBody, readJsonBody, sendJson } from "./errors.mjs
  *   config: ReturnType<typeof import("../config.mjs").loadConfig>,
  *   pool: import("../pool/index.mjs").Pool,
  *   logger: any,
+ *   login?: import("../login/manager.mjs").LoginManager,
  * }} deps
  */
-export function createInternalApi({ config, pool, logger }) {
+export function createInternalApi({ config, pool, logger, login }) {
   const token = Buffer.from(config.token, "utf8")
 
   /** @param {import("node:http").IncomingMessage} req */
@@ -121,6 +122,25 @@ export function createInternalApi({ config, pool, logger }) {
       if (method !== "POST") throw new HttpError(405, "仅支持 POST", { code: "method_not_allowed" })
       const result = await pool.reload()
       sendJson(res, 200, result)
+      return
+    }
+
+    if (path === "/internal/login/start") {
+      if (!login) throw new HttpError(501, "登录未启用", { code: "not_implemented" })
+      if (method !== "POST") throw new HttpError(405, "仅支持 POST", { code: "method_not_allowed" })
+      const body = await readJsonBody(req, { limit: 16_384 })
+      const out = await login.start({ realm: body?.realm ?? config.defaultRealm, enterprise: Boolean(body?.enterprise) })
+      sendJson(res, 200, out)
+      return
+    }
+
+    const loginMatch = path.match(/^\/internal\/login\/([^/]+)$/)
+    if (loginMatch) {
+      if (!login) throw new HttpError(501, "登录未启用", { code: "not_implemented" })
+      if (method !== "GET") throw new HttpError(405, "仅支持 GET", { code: "method_not_allowed" })
+      const s = login.get(decodeURIComponent(loginMatch[1]))
+      if (!s) throw new HttpError(404, "登录会话不存在或已过期", { code: "login_not_found" })
+      sendJson(res, 200, s)
       return
     }
 

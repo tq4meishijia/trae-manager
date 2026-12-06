@@ -11,7 +11,10 @@ import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ConfigError, loadConfig } from "./config.mjs"
 import { CredentialStore } from "./credentials/store.mjs"
+import { createDevLogin } from "./http/dev-login.mjs"
 import { createInternalApi } from "./http/internal.mjs"
+import { LoginManager } from "./login/manager.mjs"
+import { protocolLogin } from "./login/protocol.mjs"
 import { createLogger } from "./obs/logger.mjs"
 import { Pool } from "./pool/index.mjs"
 
@@ -26,9 +29,9 @@ function packageVersion() {
 
 /**
  * 启动引擎；返回句柄供测试或上层进程管理使用。
- * @param {{ env?: NodeJS.ProcessEnv, logger?: any }} [opts]
+ * @param {{ env?: NodeJS.ProcessEnv, logger?: any, login?: import("./login/manager.mjs").LoginManager }} [opts]
  */
-export async function startEngine({ env = process.env, logger } = {}) {
+export async function startEngine({ env = process.env, logger, login } = {}) {
   const config = loadConfig({ ...env, TRAE_ENGINE_VERSION: packageVersion() })
   const log = logger ?? createLogger({ level: config.debug ? "debug" : "info" })
 
@@ -48,7 +51,15 @@ export async function startEngine({ env = process.env, logger } = {}) {
   })
   const reload = await pool.reload()
 
-  const handler = createInternalApi({ config, pool, logger: log })
+  // 交互式登录：协议层负责浏览器回调，会话与落盘由 LoginManager 负责。
+  const loginManager = login ?? new LoginManager({ pool, protocol: protocolLogin, logger: log })
+
+  const internal = createInternalApi({ config, pool, logger: log, login: loginManager })
+  const dev = createDevLogin({ login: loginManager, pool, logger: log, enabled: config.devLogin })
+  const handler = async (req, res) => {
+    if (await dev(req, res)) return
+    await internal(req, res)
+  }
   const server = createServer((req, res) => {
     handler(req, res).catch((err) => {
       log.error("未捕获的请求错误", { error: err?.message })
@@ -83,6 +94,7 @@ export async function startEngine({ env = process.env, logger } = {}) {
    */
   async function stop({ forceAfterMs = 10_000 } = {}) {
     if (stopping) return stopping
+    loginManager.close?.()
     stopping = new Promise((resolveStop) => {
       const timer = setTimeout(() => {
         log.warn("停机超时，强制断开连接", { forceAfterMs })

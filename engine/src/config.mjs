@@ -160,6 +160,8 @@ export function loadConfig(env = process.env) {
     cooldownMaxMs,
     sessionSalt,
     debug: env.MAGPIE_TRAE_DEBUG === "1",
+    // 本地交互登录页（/login）：默认开启；引擎默认只监听回环，页面另做回环校验。
+    devLogin: String(env.TRAE_DEV_LOGIN ?? "1") !== "0",
     version: String(env.TRAE_ENGINE_VERSION ?? "0.1.0"),
   })
 }
