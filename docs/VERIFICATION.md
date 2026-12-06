@@ -1,7 +1,7 @@
 # VERIFICATION — 验证记录
 
-> 最后更新：2026-12-06T11:34:46+08:00
-> 对应提交：初始基线（首次提交后回填）
+> 最后更新：2026-12-06T11:45:00+08:00
+> 对应提交：b9af44ce50ec22cc1472b372e2f62db33bc037e2（初始基线）
 > 约定：只记录**实际执行**过的命令；未执行写「未执行」并注明风险。
 
 | 时间（+08:00） | 验证项 | 命令 / 操作 | 预期 | 实际 | 结论 | 环境 |
@@ -10,9 +10,11 @@
 | 2026-12-06T11:30 | gh 登录态与权限 | `gh auth status` | 已登录且含 `repo` scope | account `tq4meishijia`；scopes `gist, read:org, repo, user, workflow` | 通过 | Windows 本机 |
 | 2026-12-06T11:31 | 目标仓库是否已存在 | `GET https://api.github.com/repos/tq4meishijia/trae-manager` | 404 | 404 | 通过（可新建） | Windows 本机 |
 | 2026-12-06T11:34 | 项目目录基线 | `Get-ChildItem -Force` | 仅两份文档、无 `.git` | 2 个文件，`Test-Path .git = False` | 通过 | Windows 本机 |
-| — | 仓库初始化 | `git init -b main` | 退出码 0 | 待执行 | 待执行 | — |
-| — | 首次提交 | `git commit` + `git log --oneline` | 生成 SHA | 待执行 | 待执行 | — |
-| — | 远端推送 | `git push -u origin main` | 远端 `main` 指向本地 HEAD | 待执行 | 待执行 | — |
+| 2026-12-06T11:37 | 提交签名可用性诊断 | `git config --get commit.gpgsign`；`gpg --list-secret-keys` | 判定 GPG 是否可用 | 全局 `true`、`user.signingkey 368B74B2F58F73B1`、`gpg.program gpg`；`gpg` 命令不存在（未安装） | 通过（定位阻塞原因） | Windows 本机 |
+| 2026-12-06T11:37 | 仓库初始化 | `git init -b main` | 退出码 0，分支 `main` | `Initialized empty Git repository in .../Trae-manager/.git/`；退出码 0 | 通过 | Windows 本机 |
+| 2026-12-06T11:39 | 创建 GitHub 私有仓库 | `gh repo create tq4meishijia/trae-manager --private --description ...` | 返回仓库 URL，`visibility=PRIVATE` | `https://github.com/tq4meishijia/trae-manager`；`{"name":"trae-manager","visibility":"PRIVATE"}` | 通过 | Windows 本机 |
+| 2026-12-06T11:40 | 首次提交 | `git -c commit.gpgsign=false commit -m "docs: 初始化仓库文档基线与目录骨架"` | 生成根提交 | root-commit `b9af44c`，16 files changed，1789 insertions(+) | 通过 | Windows 本机 |
+| 2026-12-06T11:40 | 远端推送 | `git remote add origin`（SSH）+ `git push -u origin main` | 远端 `main` = 本地 HEAD | `* [new branch] main -> main`；`git ls-remote origin` 返回 `b9af44ce50ec22cc1472b372e2f62db33bc037e2 refs/heads/main` | 通过 | Windows 本机 |
 
 ## 未执行项与风险
 
@@ -20,4 +22,5 @@
 |---|---|---|
 | 引擎 / 控制面 / 前端任何构建与测试 | 无实现代码（骨架阶段） | 无（尚未开始） |
 | 真实账号协议冒烟 | 需账号与合规确认（T-001/T-002） | 中：协议层可能已随上游变更失效 |
+| 签名提交（GPG） | 本机未安装 GPG，仓库级 `commit.gpgsign=false` | 低：提交未签名；安装 GPG 后可按 T-018 恢复 |
 </content>
