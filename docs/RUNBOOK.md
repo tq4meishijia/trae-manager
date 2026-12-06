@@ -1,6 +1,6 @@
 # RUNBOOK — 运行手册
 
-> 最后更新：2026-12-06T15:00:00+08:00
+> 最后更新：2026-12-06T15:02:00+08:00
 > 对应提交：5ba4547ba0a1fdb356ee1fd59808c89fee93d989（模型/用量接线）
 > **注意**：当前为骨架阶段，第 3–6 节尚无命令可执行（标注【待 M1】）。
 
@@ -83,6 +83,8 @@ cd (Join-Path $root "engine"); npm start
 # 停止当前实例
 Stop-Process -Id (Get-Content (Join-Path $data "engine.pid") -Raw).Trim()
 ```
+
+**长期实例的 node**：用本机独立的 node 运行时启动（当前 `C:\Users\Administrator\.workbuddy\binaries\node\versions\22.23.4-6\node.exe`）。不要用工具沙箱会话里的 `node` 拉起长期进程——会话清理时该进程可能被一并回收（2026-12-06 实测：健康运行数分钟后无声退出，日志无报错）。
 
 ### 3.2 交互式登录（T-006 / D-009）
 
