@@ -1,6 +1,6 @@
 # RUNBOOK — 运行手册
 
-> 最后更新：2026-12-06T11:41:00+08:00
+> 最后更新：2026-12-06T11:46:00+08:00
 > 对应提交：b9af44ce50ec22cc1472b372e2f62db33bc037e2（初始基线）
 > **注意**：当前为骨架阶段，第 3–6 节尚无命令可执行（标注【待 M1】）。
 
@@ -26,6 +26,16 @@ git log --oneline -5
 ```
 
 推送前自检：工作区干净；提交信息符合 `<scope>: <summary>`；文档已按《纪律》§4 同步。
+
+**仓库可见性**（当前 `public`，见 D-005）
+
+```powershell
+gh repo view tq4meishijia/trae-manager --json visibility          # 查询
+gh repo edit --visibility public  --accept-visibility-change-consequences   # 转公开
+gh repo edit --visibility private --accept-visibility-change-consequences   # 回退私有
+```
+
+公开仓库的提交前审计：`git status` 与 `git diff --cached --stat` 复核，确认不含 `data/`、`creds/`、`.env`、`*.pem`、`*.key`；误提交凭据需立即轮换（历史不可撤销）。
 
 ## 3. 启动【待 M1】
 

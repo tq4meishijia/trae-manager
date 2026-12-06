@@ -1,6 +1,6 @@
 # STATUS — 当前状态
 
-> 最后更新：2026-12-06T11:45:00+08:00
+> 最后更新：2026-12-06T11:46:00+08:00
 > 对应提交：b9af44ce50ec22cc1472b372e2f62db33bc037e2（初始基线）
 
 ## 阶段
@@ -14,6 +14,7 @@
 | 通读 `Trae-Manager-实现文档.md` v1.0 与 `GLOBAL-DEVELOPMENT-DISCIPLINE.md` | 本文档与 `PROJECT.md`、`TASKS.md` 由其条目派生 |
 | 建立 GitHub 私有仓库与 `origin`（SSH） | `docs/handoff/2026-12-06.md` HO-02 |
 | 首个提交 `b9af44c` 推送至 `origin/main` | `git ls-remote origin` 返回 `b9af44c refs/heads/main` |
+| 仓库可见性改为 public（D-005） | `gh repo view --json visibility` 返回 `PUBLIC` |
 | 建立六份强制文档 + handoff 机制 | 本目录 |
 | 建立顶层目录骨架 `engine/ server/ web/ deploy/` | 各目录 `.gitkeep` |
 
@@ -34,6 +35,7 @@
 | 文档描述的实现不存在 | `engine/`、`server/`、`web/` 仅有 `.gitkeep`，无任何代码 | 登记为「待实现」，随 M1 落地逐项消除 |
 | 验收脚本、CI、迁移框架均未建立 | 实现文档 §7.5 所列流水线尚不存在 | M1 起按 TASKS 逐项建立 |
 | 提交签名被仓库级关闭 | 本机未安装 GPG，全局 `commit.gpgsign=true` 使 `git commit` 阻塞；已在仓库本地设 `commit.gpgsign=false` | D-004；恢复见 T-018 |
+| 仓库已公开 | 公开的是代码与文档，不是服务；误提交凭据将不可撤销 | `.gitignore` 兜底 + T-019 提交前审计；决策见 D-005 |
 
 ## 下一步
 

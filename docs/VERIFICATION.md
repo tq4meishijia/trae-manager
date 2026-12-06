@@ -1,6 +1,6 @@
 # VERIFICATION — 验证记录
 
-> 最后更新：2026-12-06T11:45:00+08:00
+> 最后更新：2026-12-06T11:46:00+08:00
 > 对应提交：b9af44ce50ec22cc1472b372e2f62db33bc037e2（初始基线）
 > 约定：只记录**实际执行**过的命令；未执行写「未执行」并注明风险。
 
@@ -16,6 +16,7 @@
 | 2026-12-06T11:40 | 首次提交 | `git config --local commit.gpgsign false`；`git commit -m "docs: 初始化仓库文档基线与目录骨架"` | 生成根提交，且不被 GPG 阻塞 | root-commit `b9af44c`，16 files changed，1789 insertions(+) | 通过 | Windows 本机 |
 | 2026-12-06T11:40 | 远端推送 | `git remote add origin`（SSH）+ `git push -u origin main` | 远端 `main` = 本地 HEAD | `* [new branch] main -> main`；`git ls-remote origin` 返回 `b9af44ce50ec22cc1472b372e2f62db33bc037e2 refs/heads/main` | 通过 | Windows 本机 |
 | 2026-12-06T11:42 | 文档同步提交与推送 | `git commit -m "docs: 回填提交哈希与 handoff 记录"`；`git push` | 远端 `main` 前进，工作区干净 | `8c864e3`（9 files changed，+168/−15）；推送 `b9af44c..8c864e3 main -> main`；`git status -sb` 显示 `## main...origin/main` 无待提交项 | 通过 | Windows 本机 |
+| 2026-12-06T11:45 | 仓库可见性改为 public | `gh repo edit tq4meishijia/trae-manager --visibility public --accept-visibility-change-consequences` | `visibility=PUBLIC` | 命令退出码 0；`gh repo view --json name,visibility,url,defaultBranchRef` 返回 `{"name":"trae-manager","url":"https://github.com/tq4meishijia/trae-manager","visibility":"PUBLIC","defaultBranchRef":{"name":"main"}}` | 通过 | Windows 本机 |
 
 ## 未执行项与风险
 
