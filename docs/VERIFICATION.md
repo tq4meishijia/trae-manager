@@ -1,7 +1,7 @@
 # VERIFICATION — 验证记录
 
-> 最后更新：2026-12-06T11:46:00+08:00
-> 对应提交：b9af44ce50ec22cc1472b372e2f62db33bc037e2（初始基线）
+> 最后更新：2026-12-06T14:25:00+08:00
+> 对应提交：e617be2a8517c2336824c8396171d111325e1475（M1 引擎骨架）
 > 约定：只记录**实际执行**过的命令；未执行写「未执行」并注明风险。
 
 | 时间（+08:00） | 验证项 | 命令 / 操作 | 预期 | 实际 | 结论 | 环境 |
@@ -17,12 +17,21 @@
 | 2026-12-06T11:40 | 远端推送 | `git remote add origin`（SSH）+ `git push -u origin main` | 远端 `main` = 本地 HEAD | `* [new branch] main -> main`；`git ls-remote origin` 返回 `b9af44ce50ec22cc1472b372e2f62db33bc037e2 refs/heads/main` | 通过 | Windows 本机 |
 | 2026-12-06T11:42 | 文档同步提交与推送 | `git commit -m "docs: 回填提交哈希与 handoff 记录"`；`git push` | 远端 `main` 前进，工作区干净 | `8c864e3`（9 files changed，+168/−15）；推送 `b9af44c..8c864e3 main -> main`；`git status -sb` 显示 `## main...origin/main` 无待提交项 | 通过 | Windows 本机 |
 | 2026-12-06T11:45 | 仓库可见性改为 public | `gh repo edit tq4meishijia/trae-manager --visibility public --accept-visibility-change-consequences` | `visibility=PUBLIC` | 命令退出码 0；`gh repo view --json name,visibility,url,defaultBranchRef` 返回 `{"name":"trae-manager","url":"https://github.com/tq4meishijia/trae-manager","visibility":"PUBLIC","defaultBranchRef":{"name":"main"}}` | 通过 | Windows 本机 |
+| 2026-12-06T13:55 | vendor 正文完整性（去头比对） | PowerShell：读原始字节 → 去本地文件头 → SHA-256，与上游原件比较（`index.mjs` `fake.mjs` `nonet.mjs` `scripts/loopback.mjs`） | 4 个文件正文哈希与上游一致 | 4 个文件均 `match=True`（`index.mjs` 原始 285,723 字节） | 通过 | Windows 本机 |
+| 2026-12-06T14:00 | 安装测试依赖 | `cd engine; npm install` | 安装 Bun devDependency，运行时无新增依赖 | `added 2 packages in 15s`；`node_modules/bun/bin/bun.exe` 存在；Bun 1.4.5 | 通过 | Windows 本机 |
+| 2026-12-06T14:10 | 引擎单测 | `cd engine; node --test "test/*.test.mjs"` | 0 fail | `tests 43 / pass 43 / fail 0`（config / crypto / store / selector / internal 五组） | 通过 | Windows 本机 |
+| 2026-12-06T14:15 | 协议回归（上游 31 文件） | `cd engine; npx bun test src/protocol` | 0 fail | `405 pass / 0 fail / 2792 expect() calls`，31 files，12.62 s | 通过 | Windows 本机 |
+| 2026-12-06T14:16 | 源码语法检查 | `node --check` 遍历 `engine/src`（排除 vendor） | 全部通过 | 无输出，全部退出码 0 | 通过 | Windows 本机 |
+| 2026-12-06T14:17 | 引擎冒烟：启动 + 鉴权 | `node src/main.mjs`（端口 18788）→ `GET /healthz`、`GET /internal/status`（带/不带 Bearer） | healthz 200；status 200 且形状正确；无凭据 401 | `healthz=True`；`status realm=trae-cn accounts=0 version=0.1.0 firstTokenP95Ms=null`；`unauth=401` | 通过 | Windows 本机 |
+| 2026-12-06T14:18 | 启动失败路径（B14） | 缺 `TRAE_CRED_KEY` / token 过短时 `node src/main.mjs` | 明确报错，退出码 2，不静默启动 | `配置错误：未配置主密钥（来源：TRAE_CRED_KEY）（字段：TRAE_CRED_KEY）`→ exit 2；`配置错误：TRAE_ENGINE_TOKEN 至少 8 个字符`→ exit 2 | 通过 | Windows 本机 |
+| 2026-12-06T14:19 | vendor 正文与上游 git blob 比对 | `git show HEAD:packages/trae/index.mjs` 等 4 文件 → 与本仓库提交后 blob 去头逐字节比较 | 4 文件正文一致 | `index/fake/nonet/loopback` 均 `match=True`（头部字节 543/543/543/185） | 通过 | Windows 本机 |
 
 ## 未执行项与风险
 
 | 项 | 原因 | 风险 |
 |---|---|---|
-| 引擎 / 控制面 / 前端任何构建与测试 | 无实现代码（骨架阶段） | 无（尚未开始） |
-| 真实账号协议冒烟 | 需账号与合规确认（T-001/T-002） | 中：协议层可能已随上游变更失效 |
+| 真实账号协议冒烟（T-002） | 需负责人提供本人授权账号（BLK-02） | 中：上游自述该协议"未在真实账号运行过"，可能存在已失效分支 |
+| 控制面 / 前端任何构建与测试 | 尚未实现（M3 起） | 无（未开始） |
+| 网关 `/v1` 与流式中止 | 依赖 T-007 接线与 T-008（未实现） | 中：首字延迟与中止释放尚未实测 |
 | 签名提交（GPG） | 本机未安装 GPG，仓库级 `commit.gpgsign=false` | 低：提交未签名；安装 GPG 后可按 T-018 恢复 |
 </content>

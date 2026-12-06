@@ -1,7 +1,7 @@
 # PROJECT — 项目定义
 
-> 最后更新：2026-12-06T11:41:00+08:00
-> 对应提交：b9af44ce50ec22cc1472b372e2f62db33bc037e2（初始基线）
+> 最后更新：2026-12-06T14:25:00+08:00
+> 对应提交：e617be2a8517c2336824c8396171d111325e1475（M1 引擎骨架）
 > 依据：`Trae-Manager-实现文档.md` v1.0（2026-12-06）、`GLOBAL-DEVELOPMENT-DISCIPLINE.md`
 
 ## 1. 目标
@@ -41,6 +41,7 @@
 - 仅管理本人或已获**明确书面授权**的账号；
 - 默认仅监听 `127.0.0.1`；对外开放需显式配置并二次确认；
 - 产品边界取 **S1**（本人 1–3 账号、本机/内网、不对外发 Key）；S2 需法务确认后开启；S3（多租户、对外分发、计费）**不实现**；
+- **边界确认（2026-12-06）**：项目负责人以指令「开始开发本项目」确认按 S1 推进并启动 M1；S2 需另行书面确认后方可启用（决策 D-006）；
 - 不隶属于 Trae / 字节跳动，风险由部署者承担。
 
 ### 4.2 技术
@@ -89,14 +90,15 @@ P1 门槛：用量与官方一致（credits 完全一致，金额误差 ≤ 1%�
 
 ## 7. 运行方式
 
-**尚未实现**（骨架阶段）。预期入口，M1 落地后收敛到 `docs/RUNBOOK.md`：
+**引擎已可运行（M1 骨架，2026-12-06）**；控制面与前端尚未实现。
 
-| 组件 | 预期命令 |
-|---|---|
-| 引擎 | `node engine/src/main.mjs`（环境变量见实现文档 §8.3） |
-| 控制面 | `uvicorn server.main:app --host 127.0.0.1 --port 7864` |
-| 前端开发 | `npm run dev --prefix web`（:3000，rewrites → :7864） |
-| 生产 | `next build` 静态导出 → 由 FastAPI 托管 |
+| 组件 | 命令 | 状态 |
+|---|---|---|
+| 引擎 | `cd engine; npm install; npm start`（环境变量见 `engine/README.md`） | 可用（`/healthz`、`/internal/status`、`/internal/accounts`、`/internal/reload`） |
+| 引擎测试 | `npm run test:unit`（node:test）/ `npm run test:protocol`（bun） | 可用（43 / 405 全通过） |
+| 控制面 | `uvicorn server.main:app --host 127.0.0.1 --port 7864` | 未实现 |
+| 前端开发 | `npm run dev --prefix web`（:3000，rewrites → :7864） | 未实现 |
+| 生产 | `next build` 静态导出 → 由 FastAPI 托管 | 未实现 |
 
 ## 8. 文档地图
 

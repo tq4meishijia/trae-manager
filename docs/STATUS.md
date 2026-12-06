@@ -1,45 +1,51 @@
 # STATUS — 当前状态
 
-> 最后更新：2026-12-06T11:46:00+08:00
-> 对应提交：b9af44ce50ec22cc1472b372e2f62db33bc037e2（初始基线）
+> 最后更新：2026-12-06T14:25:00+08:00
+> 对应提交：e617be2a8517c2336824c8396171d111325e1475（M1 引擎骨架）
 
 ## 阶段
 
-**仓库初始化完成（M0 前置准备）**——文档基线已建立，实现代码未开始。
+**M1 引擎骨架（进行中）**——引擎可启动、凭据加密落盘、选号纯函数与协议层已就位；协议端点与 `/v1` 网关尚未接线。
 
 ## 已完成
 
 | 项 | 证据 |
 |---|---|
-| 通读 `Trae-Manager-实现文档.md` v1.0 与 `GLOBAL-DEVELOPMENT-DISCIPLINE.md` | 本文档与 `PROJECT.md`、`TASKS.md` 由其条目派生 |
-| 建立 GitHub 私有仓库与 `origin`（SSH） | `docs/handoff/2026-12-06.md` HO-02 |
-| 首个提交 `b9af44c` 推送至 `origin/main` | `git ls-remote origin` 返回 `b9af44c refs/heads/main` |
-| 仓库可见性改为 public（D-005） | `gh repo view --json visibility` 返回 `PUBLIC` |
-| 建立六份强制文档 + handoff 机制 | 本目录 |
-| 建立顶层目录骨架 `engine/ server/ web/ deploy/` | 各目录 `.gitkeep` |
+| 合规边界确认为 **S1**（T-001，解除 BLK-01） | `PROJECT.md` §4.1 边界确认条目；决策 D-006 |
+| vendor `packages/trae` v0.2.65 到 `engine/src/protocol/`（T-003） | 31 个测试文件 / 405 用例全部通过；`index.mjs` 去头 SHA-256 与上游一致；来源 `4f57605` |
+| 引擎骨架：配置校验、内部 HTTP（Bearer）、优雅停机 | `engine/src/main.mjs`、`config.mjs`、`http/internal.mjs`；冒烟测试通过 |
+| 凭据加密存储（T-004）：AES-256-GCM + AAD 绑定 + 文件锁 + 原子替换 | `engine/src/credentials/`；43 个引擎单测全通过（含并发/篡改/坏密钥） |
+| 选号纯函数（T-007 前半）：权重/冷却/模型/套餐拒绝/会话粘性 | `engine/src/pool/`；B1–B4 行为单测覆盖 |
+| 测试运行器决策（T-013） | 决策 D-007：Bun 1.4.5 仅 devDependency |
+| 上游同步机制 | `docs/upstream-sync.md`；协议目录 README 固化"只读"规则 |
 
 ## 进行中
 
-无。等待 M0 启动。
+- **T-007** 选号接入请求路径（纯函数已就绪，尚未被网关调用）。
+- 协议端点接线：`/internal/accounts/{id}/usage`、`/checkin`、`/internal/login/*`、`/internal/models` 目前返回 `501 not_implemented`。
 
 ## 阻塞
 
 | 编号 | 事项 | 影响 | 解除条件 |
 |---|---|---|---|
-| BLK-01 | 合规边界（S1 / S2）未书面确认 | M0 DoD 未达成，M1 不得启动 | 项目负责人书面确认并写入 `PROJECT.md` §4.1 |
+| BLK-02 | 真实账号（T-002）尚未提供 | 四步协议验证无法执行；协议层仍是"仅测试通过"，非"真实可用" | 项目负责人提供 1 个本人授权账号，执行登录 → 模型清单 → 含工具调用对话 → 用量 |
+
+BLK-01（合规边界）已于 2026-12-06 解除（D-006）。
 
 ## 已知差异
 
 | 差异 | 说明 | 处置 |
 |---|---|---|
-| 文档描述的实现不存在 | `engine/`、`server/`、`web/` 仅有 `.gitkeep`，无任何代码 | 登记为「待实现」，随 M1 落地逐项消除 |
-| 验收脚本、CI、迁移框架均未建立 | 实现文档 §7.5 所列流水线尚不存在 | M1 起按 TASKS 逐项建立 |
-| 提交签名被仓库级关闭 | 本机未安装 GPG，全局 `commit.gpgsign=true` 使 `git commit` 阻塞；已在仓库本地设 `commit.gpgsign=false` | D-004；恢复见 T-018 |
-| 仓库已公开 | 公开的是代码与文档，不是服务；误提交凭据将不可撤销 | `.gitignore` 兜底 + T-019 提交前审计；决策见 D-005 |
+| 控制面与前端不存在 | `server/`、`web/`、`deploy/` 仍只有 `.gitkeep` | 按 TASKS M3–M5 逐项落地 |
+| `protocol/` 未按九个模块拆分 | 整文件 vendor + 31 个测试同目录（D-008） | T-020 以 facade 薄封装补齐，不改原文件 |
+| 协议端点以 501 占位 | 宁可显式"未实现"，不返回空数据 | 随 T-006/T-010/T-011 接线消除 |
+| 实现文档记载 367 用例 | 0.2.65 运行时为 405 用例（静态 `test(` 369 处） | 口径差异，已记入 `upstream-sync.md` |
+| 提交签名被仓库级关闭 | 本机未安装 GPG（D-004） | T-018 |
+| 仓库已公开 | 公开的是代码与文档，不是服务（D-005） | T-019 提交前审计 |
 
 ## 下一步
 
-1. 确认合规边界 S1/S2，回填 `PROJECT.md`（T-001；验收：边界条款经负责人确认并留痕）。
-2. 用真实账号跑通 `packages/trae` 协议四步（T-002；验收：登录/模型清单/含工具调用对话/用量全通）。
-3. vendor 协议层到 `engine/src/protocol/`（T-003；验收：31 个测试文件可运行，关键路径回归通过）。
-</content>
+1. **T-002** 真实账号四步验证（验收：登录 / 模型清单 / 含工具调用对话 / 用量读取全通；需负责人提供账号）。
+2. **T-005** 单飞续期（验收：10 并发只触发 1 次 `ExchangeToken`；refresh 被他人消费时不登出）。
+3. **T-006** 登录 URL + 轮询（验收：10 min 超时置 `expired`；缺 `userJwt` 不落盘）。
+4. **T-008** OpenAI 网关（依赖 T-007 接线；验收：官方 SDK 直连可用、`tool_calls` 正确回传）。

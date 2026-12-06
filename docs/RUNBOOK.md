@@ -1,7 +1,7 @@
 # RUNBOOK — 运行手册
 
-> 最后更新：2026-12-06T11:46:00+08:00
-> 对应提交：b9af44ce50ec22cc1472b372e2f62db33bc037e2（初始基线）
+> 最后更新：2026-12-06T14:25:00+08:00
+> 对应提交：e617be2a8517c2336824c8396171d111325e1475（M1 引擎骨架）
 > **注意**：当前为骨架阶段，第 3–6 节尚无命令可执行（标注【待 M1】）。
 
 ## 1. 环境要求
@@ -37,32 +37,54 @@ gh repo edit --visibility private --accept-visibility-change-consequences   # �
 
 公开仓库的提交前审计：`git status` 与 `git diff --cached --stat` 复核，确认不含 `data/`、`creds/`、`.env`、`*.pem`、`*.key`；误提交凭据需立即轮换（历史不可撤销）。
 
-## 3. 启动【待 M1】
+## 3. 启动（引擎可用；控制面待 M1 之后）
 
 | 组件 | 命令 | 前置 |
 |---|---|---|
-| 引擎 | `node engine/src/main.mjs` | `TRAE_ENGINE_TOKEN`、`TRAE_CRED_KEY`、`TRAE_DATA_DIR` |
-| 控制面 | `uvicorn server.main:app --host 127.0.0.1 --port 7864` | `TM_ENGINE_URL`、`TM_ENGINE_TOKEN` |
-| 前端开发 | `npm run dev --prefix web`（:3000，rewrites → :7864） | Node 依赖已安装 |
+| 引擎 | `cd engine; npm install; npm start` | `TRAE_ENGINE_TOKEN`（≥8 字符）、`TRAE_CRED_KEY`（32 字节 base64 或 64 位 hex）、`TRAE_DATA_DIR` |
+| 控制面 | `uvicorn server.main:app --host 127.0.0.1 --port 7864` | **未实现**：`TM_ENGINE_URL`、`TM_ENGINE_TOKEN` |
+| 前端开发 | `npm run dev --prefix web`（:3000，rewrites → :7864） | **未实现** |
 
-环境变量全表见 `Trae-Manager-实现文档.md` §8.3；默认端口 7864 / 8788。
-
-## 4. 构建【待 M1】
+最小启动（PowerShell）：
 
 ```powershell
-npm run build --prefix web          # 静态导出到 web/out/
-node --check engine/src/main.mjs     # 语法自检（代码落地后）
+cd engine
+$env:TRAE_ENGINE_TOKEN = "dev-token-0123456789"
+$env:TRAE_CRED_KEY     = (node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
+$env:TRAE_DATA_DIR     = "$PWD\..\data"
+$env:TRAE_ENGINE_PORT   = "8788"
+npm start
 ```
 
-## 5. 测试【待 M1】
+自检：`Invoke-RestMethod http://127.0.0.1:8788/healthz` → `{ok:true}`；`/internal/status` 需 `Authorization: Bearer <token>`。
+
+主密钥丢失时**禁止**重新生成（会让既有账号凭据全部不可解，B14）；先找备份，再考虑重新登录全部账号。
+
+环境变量全表见 `Trae-Manager-实现文档.md` §8.3 与 `engine/src/config.mjs`；默认端口 7864 / 8788。
+
+## 4. 构建
 
 ```powershell
-node --test engine/test/             # 引擎单测（目标覆盖率 ≥ 70%）
-pytest server/                       # 控制面（契约 + 单测）
-bun test packages/trae               # 协议回归（运行器待 D2 决策，见 TASKS T-013）
+cd engine
+npm run check                        # node --check 入口与配置
 ```
 
-协议测试首行必须 `import "./nonet.mjs"`（断网守卫），否则测试可能触达真实 Trae。
+前端静态导出（未实现）：
+
+```powershell
+npm run build --prefix web           # 静态导出到 web/out/
+```
+
+## 5. 测试
+
+```powershell
+cd engine
+npm run test:unit                    # 引擎单测（node:test）；当前 43/43
+npm run test:protocol                # 协议回归（bun test）；当前 405/405，31 文件
+npm test                             # 两者串行
+```
+
+协议测试首行必须 `import "./nonet.mjs"`（断网守卫），否则测试可能触达真实 Trae。Bun 仅作为 `engine` 的 devDependency，交付物不含 Bun。
 
 ## 6. 部署【待 M5】
 
