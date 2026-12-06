@@ -1,9 +1,8 @@
 /**
  * 内部契约路由：/internal/*，仅回环 + Bearer 校验（实现文档 §4.1）。
  *
- * 已实现：status、accounts 列表/新增/删除、reload。
- * 协议相关端点（usage / checkin / login / models）在协议接线前返回 501，
- * 明确表示"尚未实现"，不以空数据伪装成功。
+ * 已实现：status、accounts 列表/新增/删除/reload、登录、模型清单、用量、签到。
+ * 尚未实现的端点返回 501，明确表示"尚未实现"，不以空数据伪装成功。
  */
 import { timingSafeEqual } from "node:crypto"
 import { HttpError, openAIErrorBody, readJsonBody, sendJson } from "./errors.mjs"
@@ -14,9 +13,10 @@ import { HttpError, openAIErrorBody, readJsonBody, sendJson } from "./errors.mjs
  *   pool: import("../pool/index.mjs").Pool,
  *   logger: any,
  *   login?: import("../login/manager.mjs").LoginManager,
+ *   upstream?: ReturnType<typeof import("../upstream/plugin.mjs").createUpstream>,
  * }} deps
  */
-export function createInternalApi({ config, pool, logger, login }) {
+export function createInternalApi({ config, pool, logger, login, upstream }) {
   const token = Buffer.from(config.token, "utf8")
 
   /** @param {import("node:http").IncomingMessage} req */
@@ -70,6 +70,16 @@ export function createInternalApi({ config, pool, logger, login }) {
   }
 
   /**
+   * 读一个账号的模型清单，并同步池里的模型数（视图不暴露凭据）。
+   * @param {any} rec
+   */
+  async function readModels(rec) {
+    const models = await upstream.models({ realm: rec.realm, auth: rec.auth })
+    pool.setModels(rec.id, models.map((m) => m.id))
+    return models
+  }
+
+  /**
    * @param {import("node:http").IncomingMessage} req
    * @param {import("node:http").ServerResponse} res
    * @param {string} path
@@ -98,12 +108,38 @@ export function createInternalApi({ config, pool, logger, login }) {
       throw new HttpError(405, "仅支持 GET / POST", { code: "method_not_allowed" })
     }
 
-    const accountMatch = path.match(/^\/internal\/accounts\/([^/]+)(?:\/(usage|checkin))?$/)
+    const accountMatch = path.match(/^\/internal\/accounts\/([^/]+)(?:\/(usage|checkin|models))?$/)
     if (accountMatch) {
       const id = decodeURIComponent(accountMatch[1])
       const action = accountMatch[2]
-      if (action === "usage" || action === "checkin") {
-        throw new HttpError(501, `${action} 尚未接线协议层（M1 后续任务）`, { code: "not_implemented" })
+      if (action === "usage") {
+        if (method !== "GET") throw new HttpError(405, "仅支持 GET", { code: "method_not_allowed" })
+        if (!upstream) throw new HttpError(501, "用量读取未启用", { code: "not_implemented" })
+        const rec = pool.recordOf(id)
+        const out = await upstream.usage({ realm: rec.realm, auth: rec.auth })
+        if (out?.error) {
+          if (out.signIn === "expired") pool.reportExpired(id, { message: out.error })
+          throw new HttpError(502, out.error, { code: "usage_failed" })
+        }
+        pool.setUsage(id, out)
+        sendJson(res, 200, { account: id, ...out })
+        return
+      }
+      if (action === "checkin") {
+        if (method !== "POST") throw new HttpError(405, "仅支持 POST", { code: "method_not_allowed" })
+        if (!upstream) throw new HttpError(501, "签到未启用", { code: "not_implemented" })
+        const rec = pool.recordOf(id)
+        const out = await upstream.checkin({ realm: rec.realm, auth: rec.auth })
+        sendJson(res, 200, { account: id, ...out })
+        return
+      }
+      if (action === "models") {
+        if (method !== "GET") throw new HttpError(405, "仅支持 GET", { code: "method_not_allowed" })
+        if (!upstream) throw new HttpError(501, "模型清单未启用", { code: "not_implemented" })
+        const rec = pool.recordOf(id)
+        const models = await readModels(rec)
+        sendJson(res, 200, { account: id, data: models })
+        return
       }
       if (method === "GET") {
         const rec = pool.recordOf(id)
@@ -116,6 +152,29 @@ export function createInternalApi({ config, pool, logger, login }) {
         return
       }
       throw new HttpError(405, "仅支持 GET / DELETE", { code: "method_not_allowed" })
+    }
+
+    if (path === "/internal/models") {
+      if (method !== "GET") throw new HttpError(405, "仅支持 GET", { code: "method_not_allowed" })
+      if (!upstream) throw new HttpError(501, "模型清单未启用", { code: "not_implemented" })
+      /** @type {Map<string, any>} */
+      const union = new Map()
+      const accounts = []
+      for (const rec of pool.records.values()) {
+        try {
+          const models = await readModels(rec)
+          accounts.push({ id: rec.id, count: models.length })
+          for (const m of models) if (!union.has(m.id)) union.set(m.id, m)
+        } catch (err) {
+          accounts.push({ id: rec.id, error: err?.message ?? String(err), code: err?.code ?? "models_failed" })
+          logger?.warn("模型清单读取失败", { account: rec.id, error: err?.message })
+        }
+      }
+      if (pool.records.size > 0 && accounts.every((a) => a.error)) {
+        throw new HttpError(502, "所有账号的模型清单都读取失败", { code: "models_failed" })
+      }
+      sendJson(res, 200, { object: "list", data: [...union.values()], accounts })
+      return
     }
 
     if (path === "/internal/reload") {

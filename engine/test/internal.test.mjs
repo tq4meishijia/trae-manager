@@ -20,6 +20,17 @@ let engine
 let base
 let dataDir
 const quiet = createLogger({ level: "error", sink: () => {} })
+const fakeUpstream = {
+  async models() {
+    return [{ id: "m1", name: "Model One", contextWindow: 8192, maxOutput: 4096, input: ["text"] }]
+  },
+  async usage() {
+    return { plan: "Credits", windows: [{ name: "Credits", limit: 100, amount: 1, unit: "credits", resetsAt: "2026-12-31T15:59:59Z" }] }
+  },
+  async checkin() {
+    return { outcome: "done" }
+  },
+}
 
 before(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "tm-engine-"))
@@ -31,6 +42,7 @@ before(async () => {
       TRAE_ENGINE_PORT: "0",
     },
     logger: quiet,
+    upstream: fakeUpstream,
   })
   base = `http://127.0.0.1:${engine.port}`
 })
@@ -106,10 +118,21 @@ test("列表与落盘：明文不出现在响应或凭据文件中", async () =>
   assert.equal(file.includes("refresh-plain-secret"), false)
 })
 
-test("未接线端点：501，不伪装成功", async () => {
+test("用量与模型清单：已接线，视图同步套餐与模型数", async () => {
   const usage = await call("/internal/accounts/acc_u1/usage", { headers: authHeader })
-  assert.equal(usage.status, 501)
-  assert.equal(usage.json.error.code, "not_implemented")
+  assert.equal(usage.status, 200)
+  assert.equal(usage.json.account, "acc_u1")
+  assert.equal(usage.json.plan, "Credits")
+  const models = await call("/internal/models", { headers: authHeader })
+  assert.equal(models.status, 200)
+  assert.equal(models.json.object, "list")
+  assert.equal(models.json.data[0].id, "m1")
+  const view = await call("/internal/accounts/acc_u1", { headers: authHeader })
+  assert.equal(view.json.plan, "Credits")
+  assert.equal(view.json.credits.limit, 100)
+  assert.equal(view.json.credits.used, 1)
+  assert.equal(view.json.models, 1)
+  assert.equal(view.json.modelsKnown, true)
   const unknown = await call("/internal/whatever", { headers: authHeader })
   assert.equal(unknown.status, 501)
   assert.equal(unknown.json.error.code, "not_implemented")

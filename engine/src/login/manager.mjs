@@ -166,8 +166,11 @@ export class LoginManager {
         s.status = "failed"
         s.error = String(result?.error ?? "授权未完成")
       } else {
+        // 协议层把授权结果标成 type:"success"，而凭据层要求 type:"oauth"；
+        // 这里做一次显式归一，避免落盘后 fromAuth 认不出这份凭据。
+        const auth = { ...result, type: "oauth" }
         const view = await this.pool.add({
-          auth: result,
+          auth,
           realm: s.realm,
           name: String(result.accountId ?? result.name ?? result.uid ?? ""),
           enterprise: s.enterprise,

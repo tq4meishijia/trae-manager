@@ -108,7 +108,7 @@ export class Pool {
   }
 
   freshRuntime() {
-    return { status: "active", disabled: false, failures: 0, cooldownUntil: null, refused: {}, lastError: null, models: null }
+    return { status: "active", disabled: false, failures: 0, cooldownUntil: null, refused: {}, lastError: null, models: null, plan: null, credits: null }
   }
 
   /**
@@ -179,14 +179,14 @@ export class Pool {
       realm: record.realm,
       uid: String(record.auth.uid),
       name: String(record.name ?? record.auth.accountId ?? record.auth.uid),
-      plan: record.plan ?? null,
+      plan: rt.plan ?? record.plan ?? null,
       status: rt.status,
       weight: Number(record.weight ?? 1),
       enterprise: Boolean(record.enterprise),
       expiresAt: record.auth.expires,
       cooldownUntil: rt.cooldownUntil ?? null,
       lastError: rt.lastError ?? null,
-      credits: record.credits ?? null,
+      credits: rt.credits ?? record.credits ?? null,
       models: models ? models.size : null,
       modelsKnown: models !== null,
     }
@@ -291,6 +291,20 @@ export class Pool {
     this.runtimeOf(id).models = new Set(models)
   }
 
+  /**
+   * 用量读取成功后更新账号视图（套餐名与 credits 窗口）。
+   * 读取失败的 `usage.error` 不写入，保留上一次已知值。
+   * @param {string} id
+   * @param {any} usage
+   */
+  setUsage(id, usage) {
+    if (!usage || usage.error) return
+    const rt = this.runtimeOf(id)
+    if (usage.plan) rt.plan = String(usage.plan)
+    const credits = creditsOf(usage)
+    if (credits) rt.credits = credits
+  }
+
   noteRequestStart() {
     this.requests.inflight += 1
     this.requests.total += 1
@@ -327,6 +341,26 @@ export class Pool {
       latency: { firstTokenP95Ms: percentile95(this.firstTokenSamples) },
       version: this.version,
     }
+  }
+}
+
+/**
+ * 从用量展示对象里取 credits 窗口；只有 credits 口径才有该字段。
+ * @param {any} usage
+ * @returns {{ limit: number, used: number, unlimited: boolean, until: number } | null}
+ */
+function creditsOf(usage) {
+  const windows = Array.isArray(usage?.windows) ? usage.windows : []
+  const w = windows.find((x) => String(x?.unit ?? "").toLowerCase() === "credits" || String(x?.name ?? "").toLowerCase() === "credits")
+  if (!w) return null
+  const limit = Number(w.limit)
+  if (!Number.isFinite(limit) || limit <= 0) return null
+  const used = Number(w.amount)
+  return {
+    limit,
+    used: Number.isFinite(used) && used >= 0 ? used : 0,
+    unlimited: false,
+    until: Date.parse(w.resetsAt) || 0,
   }
 }
 

@@ -17,6 +17,7 @@ import { LoginManager } from "./login/manager.mjs"
 import { protocolLogin } from "./login/protocol.mjs"
 import { createLogger } from "./obs/logger.mjs"
 import { Pool } from "./pool/index.mjs"
+import { createUpstream } from "./upstream/plugin.mjs"
 
 /** 版本号取自 package.json，保证状态接口与包版本一致。 */
 function packageVersion() {
@@ -29,9 +30,9 @@ function packageVersion() {
 
 /**
  * 启动引擎；返回句柄供测试或上层进程管理使用。
- * @param {{ env?: NodeJS.ProcessEnv, logger?: any, login?: import("./login/manager.mjs").LoginManager }} [opts]
+ * @param {{ env?: NodeJS.ProcessEnv, logger?: any, login?: import("./login/manager.mjs").LoginManager, upstream?: ReturnType<typeof createUpstream> }} [opts]
  */
-export async function startEngine({ env = process.env, logger, login } = {}) {
+export async function startEngine({ env = process.env, logger, login, upstream } = {}) {
   const config = loadConfig({ ...env, TRAE_ENGINE_VERSION: packageVersion() })
   const log = logger ?? createLogger({ level: config.debug ? "debug" : "info" })
 
@@ -54,7 +55,7 @@ export async function startEngine({ env = process.env, logger, login } = {}) {
   // 交互式登录：协议层负责浏览器回调，会话与落盘由 LoginManager 负责。
   const loginManager = login ?? new LoginManager({ pool, protocol: protocolLogin, logger: log })
 
-  const internal = createInternalApi({ config, pool, logger: log, login: loginManager })
+  const internal = createInternalApi({ config, pool, logger: log, login: loginManager, upstream: upstream ?? createUpstream({ logger: log }) })
   const dev = createDevLogin({ login: loginManager, pool, logger: log, enabled: config.devLogin })
   const handler = async (req, res) => {
     if (await dev(req, res)) return

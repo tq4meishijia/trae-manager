@@ -75,6 +75,7 @@ test("浏览器授权成功：状态 success，自动加密落盘并入池", asy
   assert.equal(done.status, "success")
   assert.deepEqual(done.account, { id: "acc_u1", uid: "u1", name: "Ann" })
   assert.equal(pool.added.length, 1)
+  assert.equal(pool.added[0].auth.type, "oauth")
   assert.equal(pool.added[0].realm, "trae-cn")
   assert.equal(pool.added[0].auth.access, "jwt-1")
 })
